@@ -218,6 +218,9 @@ func (u *Updater) finishQuiet(seq int, releases []Release, err error) {
 // fetchReleases retrieves the releases newer than the running version. With nothing newer, it may hold just the running
 // version's own release.
 func (u *Updater) fetchReleases(ctx context.Context) ([]Release, error) {
+	if u.cfg.FetchReleases != nil {
+		return u.cfg.FetchReleases(ctx)
+	}
 	return FetchReleases(ctx, u.cfg.HTTPClient, u.cfg.GitHubOwner, u.cfg.GitHubRepo, u.cfg.GitHubToken, u.cfg.Version,
 		u.cfg.SkipRelease)
 }

@@ -10,6 +10,7 @@
 package updater
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -177,4 +178,22 @@ func TestDownloadRefusesAnExistingDestination(t *testing.T) {
 	write(t, dst, "already here")
 	c.HasError(download(t.Context(), nil, asset, "", dst, nil))
 	c.Equal("already here", read(t, dst), "the existing file must be left alone")
+}
+
+func TestDownloadWithoutKnownSize(t *testing.T) {
+	payload := []byte("standalone executable")
+	_, asset := serveBytes(t, payload)
+	asset.Size = 0
+	dst := filepath.Join(t.TempDir(), "binary")
+	if err := download(t.Context(), nil, asset, "", dst, nil); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(dst)
+	if err != nil || !bytes.Equal(data, payload) {
+		t.Fatalf("got %q, %v", data, err)
+	}
+	asset.SHA256 = hex.EncodeToString(make([]byte, sha256.Size))
+	if err = download(t.Context(), nil, asset, "", filepath.Join(t.TempDir(), "bad"), nil); err == nil {
+		t.Fatal("accepted wrong checksum")
+	}
 }

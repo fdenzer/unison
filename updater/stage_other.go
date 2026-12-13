@@ -74,3 +74,7 @@ func stageHelper(_ context.Context, t *target, workDir string) (string, error) {
 func verifyPayload(_ context.Context, _, _ string) error {
 	return nil
 }
+
+func stageStandaloneBundle(_ context.Context, _ *target, _, _ string) error {
+	return errs.New("application bundles are only supported on macOS")
+}

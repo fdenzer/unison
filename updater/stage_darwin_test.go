@@ -288,3 +288,20 @@ func TestStagePayloadRejectsSomethingThatIsNotADiskImage(t *testing.T) {
 	write(t, dmg, "this is not a disk image")
 	c.HasError(newTestUpdater(t).stagePayload(t.Context(), dmg, filepath.Join(t.TempDir(), testBundle)))
 }
+
+func TestStageStandaloneBundle(t *testing.T) {
+	tgt := signedBundle(t, t.TempDir())
+	staged := filepath.Join(t.TempDir(), "replacement.app")
+	if err := stageStandaloneBundle(t.Context(), &tgt, "/bin/echo", staged); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(tgt.execWithin(staged)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", staged).CombinedOutput(); err != nil {
+		t.Fatalf("signature: %v: %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(staged, "Contents", "Info.plist")); err != nil {
+		t.Fatal(err)
+	}
+}

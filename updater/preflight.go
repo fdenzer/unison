@@ -141,7 +141,7 @@ func (u *Updater) checkInstallation(t *target, exePath, goos string, lookupEnv f
 	if goos == xos.WindowsOS {
 		wantExe += ".exe"
 	}
-	if !strings.EqualFold(filepath.Base(exePath), wantExe) {
+	if !u.cfg.Standalone && !strings.EqualFold(filepath.Base(exePath), wantExe) {
 		return &unavailable{Blocker: blockerRenamedExecutable, Detail: filepath.Base(exePath) + " is not " + wantExe}
 	}
 	if goos == xos.MacOS {
@@ -152,7 +152,7 @@ func (u *Updater) checkInstallation(t *target, exePath, goos string, lookupEnv f
 		if strings.Contains(exePath, "/AppTranslocation/") {
 			return &unavailable{Blocker: blockerTranslocated, Detail: exePath}
 		}
-		if t.Kind != kindBundle {
+		if t.Kind != kindBundle && !u.cfg.Standalone {
 			return &unavailable{Blocker: blockerNotABundle, Detail: exePath}
 		}
 		if err := u.checkHomebrew(t.Path); err != nil {

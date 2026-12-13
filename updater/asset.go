@@ -32,7 +32,7 @@ type Asset struct {
 	apiURL string
 	// SHA256 is the hex-encoded SHA-256 digest GitHub published for the file, or "" if it published none.
 	SHA256 string
-	// Size is the file's length in bytes.
+	// Size is the file's length in bytes, or zero when unknown.
 	Size int64
 }
 
@@ -62,6 +62,13 @@ func (u *Updater) assetName(version, goos, goarch string) (string, error) {
 	}
 	if version == "" {
 		return "", errs.New("a version is required")
+	}
+	if u.cfg.Standalone {
+		ext := ""
+		if goos == xos.WindowsOS {
+			ext = ".exe"
+		}
+		return u.cfg.CmdName + "-" + p.label + "-" + goarch + ext, nil
 	}
 	return u.cfg.CmdName + "-" + version + "-" + p.label + "-" + goarch + p.ext, nil
 }

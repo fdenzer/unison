@@ -285,3 +285,16 @@ func TestProbeWritableCleansUpAfterItself(t *testing.T) {
 	c.NoError(err)
 	c.Equal(0, len(entries), "the write probe left something behind")
 }
+
+func TestPreflightStandaloneExecutable(t *testing.T) {
+	u := newTestUpdater(t)
+	u.cfg.Standalone = true
+	exe := filepath.Join(t.TempDir(), "downloaded-build")
+	write(t, exe, "binary")
+	for _, goos := range []string{xos.MacOS, xos.LinuxOS, xos.WindowsOS} {
+		plan, err := u.preflight(exe, goos, archAMD64, testVersion, testNextVersion, allAssets(u, testNextVersion), noEnv)
+		if err != nil || plan == nil {
+			t.Errorf("%s: plan %v, error %v", goos, plan, err)
+		}
+	}
+}

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v2/xos"
 	"golang.org/x/sys/unix"
 )
 
@@ -97,6 +98,24 @@ func stageHelper(ctx context.Context, t *target, workDir string) (string, error)
 		return "", errs.NewWithCause("unable to prepare the update helper", err)
 	}
 	return t.execWithin(dst), nil
+}
+
+func stageStandaloneBundle(ctx context.Context, t *target, binary, destination string) error {
+	if err := run(ctx, "/usr/bin/ditto", t.Path, destination); err != nil {
+		return err
+	}
+	executable := t.execWithin(destination)
+	if err := os.Remove(executable); err != nil {
+		return err
+	}
+	if err := xos.Copy(binary, executable); err != nil {
+		return err
+	}
+	//nolint:gosec // The staged executable must be runnable.
+	if err := os.Chmod(executable, 0o755); err != nil {
+		return err
+	}
+	return run(ctx, "/usr/bin/codesign", "--force", "--deep", "--sign", "-", destination)
 }
 
 // diskutilMajorVersion is the first major version of macOS on which the disk image is attached and detached with

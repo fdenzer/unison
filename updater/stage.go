@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 
 	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v2/xos"
 )
 
 // phase is the step a staging operation has reached, so the caller can say what is happening.
@@ -89,15 +90,37 @@ func (u *Updater) stage(ctx context.Context, p *plan, progress func(fraction flo
 
 	report(phaseExtracting)
 	payload := p.Target.payloadPath(workDir)
-	if err = u.stagePayload(ctx, archivePath, payload); err != nil {
+	if u.cfg.Standalone {
+		if p.Target.Kind == kindBundle {
+			err = stageStandaloneBundle(ctx, &p.Target, archivePath, payload)
+		} else {
+			err = xos.Copy(archivePath, payload)
+			if err == nil {
+				err = os.Chmod(payload, 0o755) //nolint:gosec // The staged executable must be runnable.
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	} else if err = u.stagePayload(ctx, archivePath, payload); err != nil {
 		return nil, err
 	}
-
 	report(phaseVerifying)
-	if err = verifyPayload(ctx, payload, p.Target.Path); err != nil {
-		return nil, err
+	if !u.cfg.Standalone {
+		if err = verifyPayload(ctx, payload, p.Target.Path); err != nil {
+			return nil, err
+		}
 	}
-	if err = u.verifyRuns(ctx, p.Target.execWithin(payload), p.ToVersion); err != nil {
+	if u.cfg.VerifyExecutable != nil {
+		if err = u.cfg.VerifyExecutable(p.Target.execWithin(payload), p.ToVersion); err != nil {
+			return nil, err
+		}
+	}
+	wantVersion := p.ToVersion
+	if u.cfg.Standalone {
+		wantVersion = ""
+	}
+	if err = u.verifyRuns(ctx, p.Target.execWithin(payload), wantVersion); err != nil {
 		return nil, err
 	}
 

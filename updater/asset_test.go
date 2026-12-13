@@ -128,3 +128,14 @@ func TestUpdateArchPrefersAPublishedBuild(t *testing.T) {
 	// No arm64 asset is published here, so whatever the translation state, the result is this build's own architecture.
 	c.Equal(runtime.GOARCH, u.updateArch([]Asset{{Name: "example-1.3.0-macos-amd64.dmg"}}, testNextVersion))
 }
+
+func TestStandaloneAssetNames(t *testing.T) {
+	u := newTestUpdater(t)
+	u.cfg.Standalone = true
+	for goos, want := range map[string]string{xos.MacOS: "example-macos-amd64", xos.LinuxOS: "example-linux-amd64", xos.WindowsOS: "example-windows-amd64.exe"} {
+		got, err := u.assetName(testNextVersion, goos, archAMD64)
+		if err != nil || got != want {
+			t.Errorf("%s: got %q, %v; want %q", goos, got, err, want)
+		}
+	}
+}

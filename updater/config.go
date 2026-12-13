@@ -19,9 +19,12 @@ import (
 	"github.com/richardwilkes/unison"
 )
 
-// Config describes the application an Updater keeps up to date. The names in it have to match the ones upack gave the
-// published releases.
+// Config describes the application an Updater keeps up to date.
 type Config struct {
+	// FetchReleases supplies releases from a custom source, newest first.
+	FetchReleases func(context.Context) ([]Release, error)
+	// VerifyExecutable, when set, checks the staged executable before it is run.
+	VerifyExecutable func(path, version string) error
 	// Icon is shown in the dialog that offers an update.
 	Icon unison.Drawable
 	// IconInk is the ink Icon is drawn with.
@@ -73,10 +76,13 @@ type Config struct {
 	// released before replacing the installation, so the application must hold it until its process exits. 0 waits for
 	// the application's process to exit instead.
 	HandoffPort int
+	// Standalone installs a raw executable rather than a packaged archive. On macOS an existing bundle is copied and
+	// re-signed ad hoc with the new executable.
+	Standalone bool
 }
 
-// Updater finds newer releases of the running application on GitHub, tells the user about them, and replaces the
-// application with one. Unless noted otherwise, its methods must be called on the UI thread.
+// Updater finds newer releases, tells the user about them, and replaces the application with one. Unless noted
+// otherwise, its methods must be called on the UI thread.
 type Updater struct {
 	// The functions below are what tests substitute. New sets each to the real thing.
 	fetchFn        func(ctx context.Context) ([]Release, error)

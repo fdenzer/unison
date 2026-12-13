@@ -25,10 +25,8 @@ import (
 
 // download streams the asset to dstPath, verifying both its length and its SHA-256 as it arrives.
 //
-// The checksum is the one GitHub publishes alongside the download URL. Both travel in the same TLS-protected API
-// response, so this is an integrity check against a truncated or corrupted transfer, not an independent proof of
-// authenticity. On macOS the code signature check that follows establishes the latter; elsewhere the trust is in GitHub
-// and the transport.
+// The checksum comes from the configured release source. It verifies transfer integrity; it is not an independent
+// proof of the publisher when the checksum and download come from the same source.
 //
 // token, when not empty, is presented to the GitHub API; see openAsset.
 //
@@ -64,11 +62,18 @@ func download(ctx context.Context, client *http.Client, asset Asset, token, dstP
 	counter := &progressWriter{progress: progress}
 	// Allowing one byte past the expected size is what makes "longer than advertised" detectable: without it, a body of
 	// exactly the limit and one that overruns it look identical.
-	n, err := io.Copy(io.MultiWriter(f, hash, counter), io.LimitReader(body, asset.Size+1))
+	limit := asset.Size + 1
+	if asset.Size <= 0 {
+		limit = 1<<30 + 1
+	}
+	n, err := io.Copy(io.MultiWriter(f, hash, counter), io.LimitReader(body, limit))
 	if err != nil {
 		return errs.NewWithCause("unable to download "+asset.Name, err)
 	}
-	if n != asset.Size {
+	if asset.Size <= 0 && n > 1<<30 {
+		return errs.Newf("%s exceeds the download size limit", asset.Name)
+	}
+	if asset.Size > 0 && n != asset.Size {
 		return errs.Newf("%s is %d bytes rather than the expected %d", asset.Name, n, asset.Size)
 	}
 	if sum := hex.EncodeToString(hash.Sum(nil)); !strings.EqualFold(sum, asset.SHA256) {
